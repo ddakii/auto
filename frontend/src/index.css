@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #dc2626;
+  --color-primary-dark: #b91c1c;
+  --color-dark: #111827;
+  --color-dark-gray: #1f2937;
+  --color-gray: #6b7280;
+  --color-light: #f9fafb;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white text-dark antialiased;
+    font-family: var(--font-sans);
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white transition-all hover:bg-primary-dark hover:shadow-lg active:scale-95;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border-2 border-white px-6 py-3 font-semibold text-white transition-all hover:bg-white hover:text-dark active:scale-95;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border-2 border-dark px-6 py-3 font-semibold text-dark transition-all hover:bg-dark hover:text-white active:scale-95;
+  }
+  .card {
+    @apply rounded-xl bg-white p-6 shadow-lg transition-shadow hover:shadow-xl;
+  }
+  .input-field {
+    @apply w-full rounded-lg border border-gray-300 px-4 py-3 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20;
+  }
+  .section-title {
+    @apply text-3xl font-bold text-dark md:text-4xl;
+  }
+  .section-subtitle {
+    @apply mt-2 text-lg text-gray;
+  }
+}

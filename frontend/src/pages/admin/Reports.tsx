@@ -1,0 +1,75 @@
+import { useQuery } from '@tanstack/react-query';
+import { Download, FileSpreadsheet } from 'lucide-react';
+import { api } from '../../lib/api';
+import { Button, Card } from '../../components/ui';
+
+export default function Reports() {
+  const { data: servicesReport } = useQuery({
+    queryKey: ['services-report'],
+    queryFn: () => api.get<{ service: string; count: number; revenue: number }[]>('/reports/services'),
+  });
+
+  const downloadReport = (type: string, format: string, filename: string) => {
+    api.download(`/reports/${type}?format=${format}`, filename);
+  };
+
+  const reports = [
+    { title: 'Revenue Report', type: 'revenue', desc: 'Paid invoices and revenue totals' },
+    { title: 'Repairs Report', type: 'repairs', desc: 'All repair orders and statuses' },
+    { title: 'Inventory Report', type: 'inventory', desc: 'Current stock levels and pricing' },
+    { title: 'Customers Report', type: 'customers', desc: 'Customer list with activity counts' },
+    { title: 'Employees Report', type: 'employees', desc: 'Staff roster and repair counts' },
+  ];
+
+  return (
+    <div>
+      <h1 className="text-2xl font-bold">Reports</h1>
+      <p className="text-gray">Generate and export business reports</p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {reports.map(report => (
+          <Card key={report.type}>
+            <h3 className="font-bold">{report.title}</h3>
+            <p className="mt-1 text-sm text-gray">{report.desc}</p>
+            <div className="mt-4 flex gap-2">
+              {report.type === 'revenue' && (
+                <Button size="sm" variant="outline" onClick={() => downloadReport(report.type, 'pdf', 'revenue-report.pdf')}>
+                  <Download className="h-4 w-4" /> PDF
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => downloadReport(report.type, 'excel', `${report.type}-report.xlsx`)}>
+                <FileSpreadsheet className="h-4 w-4" /> Excel
+              </Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {servicesReport && (
+        <Card className="mt-8">
+          <h3 className="mb-4 font-bold">Best-Selling Services</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b">
+                <tr>
+                  <th className="p-2">Service</th>
+                  <th className="p-2">Repairs</th>
+                  <th className="p-2">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {servicesReport.map(s => (
+                  <tr key={s.service} className="border-b">
+                    <td className="p-2 font-medium">{s.service}</td>
+                    <td className="p-2">{s.count}</td>
+                    <td className="p-2">${s.revenue.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
