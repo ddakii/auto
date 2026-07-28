@@ -7,11 +7,9 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (data: { email: string; password: string; firstName: string; lastName: string; phone?: string }) => Promise<void>;
   logout: () => void;
   isStaff: boolean;
   isAdmin: boolean;
-  isCustomer: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -33,10 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     try {
       const userData = await api.get<User>('/auth/me');
-      setUser({
-        ...userData,
-        customerId: userData.customer?.id,
-      });
+      setUser(userData);
       setToken(storedToken);
     } catch {
       localStorage.removeItem('token');
@@ -59,13 +54,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return response.user;
   };
 
-  const register = async (data: { email: string; password: string; firstName: string; lastName: string; phone?: string }) => {
-    const response = await api.post<{ user: User; token: string }>('/auth/register', data);
-    localStorage.setItem('token', response.token);
-    setToken(response.token);
-    setUser(response.user);
-  };
-
   const logout = () => {
     localStorage.removeItem('token');
     setToken(null);
@@ -79,11 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         isLoading,
         login,
-        register,
         logout,
         isStaff: user ? STAFF_ROLES.includes(user.role) : false,
         isAdmin: user ? ADMIN_ROLES.includes(user.role) : false,
-        isCustomer: user?.role === 'CUSTOMER',
       }}
     >
       {children}

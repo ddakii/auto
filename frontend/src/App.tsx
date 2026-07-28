@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { PublicLayout } from './components/layout/PublicLayout';
-import { AdminLayout, CustomerLayout } from './components/layout/AdminLayout';
+import { AdminLayout } from './components/layout/AdminLayout';
 import { PageTransition, LoadingSpinner } from './components/ui/Motion';
 
 const HomePage = lazy(() => import('./pages/public/HomePage'));
@@ -12,7 +12,6 @@ const QuotePage = lazy(() => import('./pages/public/QuotePage'));
 const BookingPage = lazy(() => import('./pages/public/BookingPage'));
 const ContactPage = lazy(() => import('./pages/public/ContactPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
 
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
 const AdminAppointments = lazy(() => import('./pages/admin/Appointments'));
@@ -20,18 +19,12 @@ const AdminQuotes = lazy(() => import('./pages/admin/Quotes'));
 const AdminCustomers = lazy(() => import('./pages/admin/Customers'));
 const AdminVehicles = lazy(() => import('./pages/admin/Vehicles'));
 const AdminRepairs = lazy(() => import('./pages/admin/Repairs'));
-const AdminInventory = lazy(() => import('./pages/admin/Inventory'));
+const AdminRepairDetail = lazy(() => import('./pages/admin/RepairDetail'));
 const AdminInvoices = lazy(() => import('./pages/admin/Invoices'));
-const AdminEmployees = lazy(() => import('./pages/admin/Employees'));
+const AdminInvoiceDetail = lazy(() => import('./pages/admin/InvoiceDetail'));
 const AdminReports = lazy(() => import('./pages/admin/Reports'));
 const AdminSearch = lazy(() => import('./pages/admin/Search'));
-
-const PortalOverview = lazy(() => import('./pages/portal/Overview'));
-const PortalAppointments = lazy(() => import('./pages/portal/Appointments'));
-const PortalQuotes = lazy(() => import('./pages/portal/Quotes'));
-const PortalRepairs = lazy(() => import('./pages/portal/Repairs'));
-const PortalInvoices = lazy(() => import('./pages/portal/Invoices'));
-const PortalProfile = lazy(() => import('./pages/portal/Profile'));
+const AdminCustomerDetail = lazy(() => import('./pages/admin/CustomerDetail'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -73,29 +66,20 @@ export default function App() {
               </Route>
 
               <Route path="login" element={<LoginPage />} />
-              <Route path="register" element={<RegisterPage />} />
 
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<AdminDashboard />} />
                 <Route path="appointments" element={<AdminAppointments />} />
                 <Route path="quotes" element={<AdminQuotes />} />
                 <Route path="customers" element={<AdminCustomers />} />
+                <Route path="customers/:id" element={<AdminCustomerDetail />} />
                 <Route path="vehicles" element={<AdminVehicles />} />
                 <Route path="repairs" element={<AdminRepairs />} />
-                <Route path="inventory" element={<AdminInventory />} />
+                <Route path="repairs/:id" element={<AdminRepairDetail />} />
                 <Route path="invoices" element={<AdminInvoices />} />
-                <Route path="employees" element={<AdminEmployees />} />
+                <Route path="invoices/:id" element={<AdminInvoiceDetail />} />
                 <Route path="reports" element={<AdminReports />} />
                 <Route path="search" element={<AdminSearch />} />
-              </Route>
-
-              <Route path="portal" element={<CustomerLayout />}>
-                <Route index element={<PortalOverview />} />
-                <Route path="appointments" element={<PortalAppointments />} />
-                <Route path="quotes" element={<PortalQuotes />} />
-                <Route path="repairs" element={<PortalRepairs />} />
-                <Route path="invoices" element={<PortalInvoices />} />
-                <Route path="profile" element={<PortalProfile />} />
               </Route>
             </Routes>
           </Suspense>

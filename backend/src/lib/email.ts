@@ -82,16 +82,36 @@ function emailLayout(title: string, body: string): string {
 
 export function bookingConfirmationEmail(name: string, date: string, time: string, service: string): string {
   return emailLayout(
-    'Appointment Confirmation',
+    'We Received Your Booking Request',
     `
       <p>Hi ${name},</p>
-      <p>Thank you for booking with us. Your appointment request has been received:</p>
+      <p>Thank you for booking with AutoRepair Pro. We have received your appointment request:</p>
+      <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+        <tr><td style="padding: 8px 0;"><strong>Service</strong></td><td>${service}</td></tr>
+        <tr><td style="padding: 8px 0;"><strong>Preferred Date</strong></td><td>${date}</td></tr>
+        <tr><td style="padding: 8px 0;"><strong>Preferred Time</strong></td><td>${time}</td></tr>
+      </table>
+      <p><strong>What happens next?</strong></p>
+      <p>Our team will review your booking request. Once it is approved, we will send you a confirmation email with the final appointment details.</p>
+      <p>If we need to change the date or time, we will contact you first.</p>
+      <p>Thank you for choosing AutoRepair Pro!</p>
+    `
+  );
+}
+
+export function bookingApprovedEmail(name: string, date: string, time: string, service: string): string {
+  return emailLayout(
+    'Your Appointment is Confirmed',
+    `
+      <p>Hi ${name},</p>
+      <p>Good news — your appointment has been reviewed and confirmed:</p>
       <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
         <tr><td style="padding: 8px 0;"><strong>Service</strong></td><td>${service}</td></tr>
         <tr><td style="padding: 8px 0;"><strong>Date</strong></td><td>${date}</td></tr>
         <tr><td style="padding: 8px 0;"><strong>Time</strong></td><td>${time}</td></tr>
       </table>
-      <p>We'll contact you if anything needs to be changed. See you soon!</p>
+      <p>We look forward to seeing you. Please arrive a few minutes early.</p>
+      <p>If you need to reschedule, call us at (555) 123-4567.</p>
     `
   );
 }
@@ -165,7 +185,7 @@ export function quoteReadyEmail(name: string, price: number): string {
     `
       <p>Hi ${name},</p>
       <p>We've prepared your quote. Estimated price: <strong>$${price.toFixed(2)}</strong></p>
-      <p>Log in to your customer portal to view details or contact us to proceed.</p>
+      <p>Contact us to proceed with the repair or ask any questions.</p>
     `
   );
 }

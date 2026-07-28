@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, DollarSign, ArrowRight } from 'lucide-react';
+import { Clock, ArrowRight } from 'lucide-react';
 import { api } from '../../lib/api';
 import { FadeIn } from '../../components/ui/Motion';
 import { getServiceImage } from '../../lib/serviceImages';
@@ -18,7 +18,7 @@ export default function ServicesPage() {
         <FadeIn>
           <div className="text-center">
             <h1 className="section-title">Our Services</h1>
-            <p className="section-subtitle">Professional automotive services at competitive prices</p>
+            <p className="section-subtitle">Professional automotive care — request a free quote for pricing</p>
           </div>
         </FadeIn>
 
@@ -43,16 +43,18 @@ export default function ServicesPage() {
                     <h3 className="text-xl font-bold">{service.name}</h3>
                     <p className="mt-2 text-sm text-gray">{service.description}</p>
                     <div className="mt-4 flex items-center gap-4 text-sm">
-                      <span className="flex items-center gap-1 text-primary font-semibold">
-                        <DollarSign className="h-4 w-4" /> From ${service.estimatedPrice}
-                      </span>
                       <span className="flex items-center gap-1 text-gray">
                         <Clock className="h-4 w-4" /> ~{service.estimatedDuration} min
                       </span>
                     </div>
-                    <Link to="/booking" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                      Book Now <ArrowRight className="h-4 w-4" />
-                    </Link>
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      <Link to="/quote" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                        Request Quote <ArrowRight className="h-4 w-4" />
+                      </Link>
+                      <Link to="/booking" className="inline-flex items-center gap-1 text-sm font-semibold text-dark hover:underline">
+                        Book Now
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </FadeIn>

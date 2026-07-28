@@ -10,10 +10,14 @@ import { FadeIn } from '../../components/ui/Motion';
 import type { Service } from '../../types';
 
 const schema = z.object({
-  guestName: z.string().min(1, 'Name is required'),
-  guestEmail: z.string().email('Valid email required'),
-  guestPhone: z.string().min(1, 'Phone is required'),
-  guestVehicle: z.string().min(1, 'Vehicle info is required'),
+  fullName: z.string().min(1, 'Full name is required'),
+  phone: z.string().min(1, 'Phone is required'),
+  email: z.string().email('Valid email required'),
+  vehicleMake: z.string().min(1, 'Make is required'),
+  vehicleModel: z.string().min(1, 'Model is required'),
+  vehicleYear: z.coerce.number().int().min(1900).max(2030),
+  vin: z.string().optional(),
+  licensePlate: z.string().optional(),
   serviceName: z.string().min(1, 'Service is required'),
   preferredDate: z.string().min(1, 'Date is required'),
   preferredTime: z.string().min(1, 'Time is required'),
@@ -25,6 +29,7 @@ type FormData = z.infer<typeof schema>;
 export default function BookingPage() {
   const [submitted, setSubmitted] = useState(false);
   const [selectedDate, setSelectedDate] = useState('');
+  const [error, setError] = useState('');
 
   const { data: services } = useQuery({
     queryKey: ['services'],
@@ -40,9 +45,15 @@ export default function BookingPage() {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+
   const onSubmit = async (data: FormData) => {
-    await api.post('/appointments', data);
-    setSubmitted(true);
+    try {
+      setError('');
+      await api.post('/appointments', data);
+      setSubmitted(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to book appointment');
+    }
   };
 
   if (submitted) {
@@ -51,8 +62,11 @@ export default function BookingPage() {
         <FadeIn>
           <div className="text-center">
             <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
-            <h2 className="mt-4 text-2xl font-bold">Appointment Booked!</h2>
-            <p className="mt-2 text-gray">You'll receive a confirmation email shortly.</p>
+            <h2 className="mt-4 text-2xl font-bold">Booking Request Received!</h2>
+            <p className="mt-2 text-gray">
+              We've received your request and will review it shortly.
+              You'll get a confirmation email once your appointment is approved.
+            </p>
           </div>
         </FadeIn>
       </div>
@@ -60,6 +74,7 @@ export default function BookingPage() {
   }
 
   const minDate = new Date().toISOString().split('T')[0];
+  const currentYear = new Date().getFullYear();
 
   return (
     <div className="py-12">
@@ -68,20 +83,32 @@ export default function BookingPage() {
           <div className="text-center">
             <Calendar className="mx-auto h-12 w-12 text-primary" />
             <h1 className="section-title mt-4">Book an Appointment</h1>
-            <p className="section-subtitle">Schedule your service at a convenient time</p>
+            <p className="section-subtitle">No login required — just fill out the form</p>
           </div>
         </FadeIn>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-6">
+          {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>}
+
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Full Name" {...register('guestName')} error={errors.guestName?.message} />
-            <Input label="Phone" {...register('guestPhone')} error={errors.guestPhone?.message} />
+            <Input label="Full Name" {...register('fullName')} error={errors.fullName?.message} />
+            <Input label="Phone Number" {...register('phone')} error={errors.phone?.message} />
           </div>
-          <Input label="Email" type="email" {...register('guestEmail')} error={errors.guestEmail?.message} />
-          <Input label="Vehicle (Year Make Model)" placeholder="e.g. 2020 Toyota Camry" {...register('guestVehicle')} error={errors.guestVehicle?.message} />
+          <Input label="Email" type="email" {...register('email')} error={errors.email?.message} />
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="Vehicle Make" placeholder="Toyota" {...register('vehicleMake')} error={errors.vehicleMake?.message} />
+            <Input label="Vehicle Model" placeholder="Camry" {...register('vehicleModel')} error={errors.vehicleModel?.message} />
+            <Input label="Vehicle Year" type="number" placeholder={String(currentYear)} {...register('vehicleYear')} error={errors.vehicleYear?.message} />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="VIN (optional)" {...register('vin')} />
+            <Input label="License Plate (optional)" {...register('licensePlate')} />
+          </div>
 
           <Select
-            label="Service"
+            label="Service Needed"
             options={[
               { value: '', label: 'Select a service...' },
               ...(services?.map(s => ({ value: s.name, label: s.name })) || []),
@@ -111,7 +138,7 @@ export default function BookingPage() {
             />
           </div>
 
-          <Textarea label="Notes (optional)" {...register('notes')} />
+          <Textarea label="Additional Notes" {...register('notes')} />
 
           <Button type="submit" loading={isSubmitting} className="w-full">Book Appointment</Button>
         </form>

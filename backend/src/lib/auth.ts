@@ -28,19 +28,3 @@ export function hasStaffAccess(role: Role): boolean {
 export function hasAdminAccess(role: Role): boolean {
   return ADMIN_ROLES.includes(role);
 }
-
-export function canManageInventory(role: Role): boolean {
-  return (['ADMIN', 'MANAGER'] as Role[]).includes(role);
-}
-
-export function canManageEmployees(role: Role): boolean {
-  return role === Role.ADMIN;
-}
-
-export function canManageRepairs(role: Role): boolean {
-  return (['ADMIN', 'MANAGER', 'MECHANIC'] as Role[]).includes(role);
-}
-
-export function canViewReports(role: Role): boolean {
-  return (['ADMIN', 'MANAGER'] as Role[]).includes(role);
-}

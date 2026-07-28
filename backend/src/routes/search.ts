@@ -11,21 +11,27 @@ router.get('/', async (req, res) => {
   try {
     const q = (req.query.q as string)?.trim();
     if (!q || q.length < 2) {
-      return res.json({ customers: [], vehicles: [], repairOrders: [], appointments: [], invoices: [] });
+      return res.json({
+        customers: [],
+        vehicles: [],
+        repairOrders: [],
+        appointments: [],
+        quotes: [],
+        invoices: [],
+      });
     }
 
-    const [customers, vehicles, repairOrders, appointments, invoices] = await Promise.all([
+    const [customers, vehicles, repairOrders, appointments, quotes, invoices] = await Promise.all([
       prisma.customer.findMany({
         where: {
           OR: [
-            { user: { firstName: contains(q) } },
-            { user: { lastName: contains(q) } },
-            { user: { email: contains(q) } },
-            { user: { phone: contains(q) } },
+            { firstName: contains(q) },
+            { lastName: contains(q) },
+            { email: contains(q) },
+            { phone: contains(q) },
           ],
         },
-        take: 5,
-        include: { user: { select: { firstName: true, lastName: true, email: true, phone: true } } },
+        take: 8,
       }),
       prisma.vehicle.findMany({
         where: {
@@ -36,46 +42,62 @@ router.get('/', async (req, res) => {
             { licensePlate: contains(q) },
           ],
         },
-        take: 5,
-        include: { customer: { include: { user: { select: { firstName: true, lastName: true } } } } },
+        take: 8,
+        include: { customer: true },
       }),
       prisma.repairOrder.findMany({
         where: {
           OR: [
+            { customerComplaint: contains(q) },
+            { technicianNotes: contains(q) },
             { orderNumber: contains(q) },
-            { description: contains(q) },
           ],
         },
-        take: 5,
-        include: {
-          customer: { include: { user: { select: { firstName: true, lastName: true } } } },
-          vehicle: true,
-        },
+        take: 8,
+        include: { customer: true, vehicle: true },
       }),
       prisma.appointment.findMany({
         where: {
           OR: [
-            { guestName: contains(q) },
-            { guestEmail: contains(q) },
+            { appointmentNumber: contains(q) },
+            { fullName: contains(q) },
+            { email: contains(q) },
+            { phone: contains(q) },
             { serviceName: contains(q) },
+            { vehicleMake: contains(q) },
+            { vehicleModel: contains(q) },
           ],
         },
-        take: 5,
+        take: 8,
+      }),
+      prisma.quoteRequest.findMany({
+        where: {
+          OR: [
+            { quoteNumber: contains(q) },
+            { name: contains(q) },
+            { email: contains(q) },
+            { phone: contains(q) },
+            { vehicleMake: contains(q) },
+            { vehicleModel: contains(q) },
+            { serviceNeeded: contains(q) },
+          ],
+        },
+        take: 8,
       }),
       prisma.invoice.findMany({
         where: {
           OR: [
             { invoiceNumber: contains(q) },
-            { customer: { user: { firstName: contains(q) } } },
-            { customer: { user: { lastName: contains(q) } } },
+            { customer: { firstName: contains(q) } },
+            { customer: { lastName: contains(q) } },
           ],
         },
-        take: 5,
-        include: { customer: { include: { user: { select: { firstName: true, lastName: true } } } } },
+        take: 8,
+        include: { customer: true },
       }),
     ]);
 
-    res.json({ customers, vehicles, repairOrders, appointments, invoices });
+    res.json({ customers, vehicles, repairOrders, appointments, quotes, invoices });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Search failed' });

@@ -17,9 +17,7 @@ router.get('/revenue', async (req, res) => {
 
     const invoices = await prisma.invoice.findMany({
       where: { status: 'PAID', paidAt: { gte: startDate, lte: endDate } },
-      include: {
-        customer: { include: { user: { select: { firstName: true, lastName: true } } } },
-      },
+      include: { customer: true },
       orderBy: { paidAt: 'desc' },
     });
 
@@ -40,7 +38,7 @@ router.get('/revenue', async (req, res) => {
       for (const inv of invoices) {
         sheet.addRow({
           invoiceNumber: inv.invoiceNumber,
-          customer: `${inv.customer.user.firstName} ${inv.customer.user.lastName}`,
+          customer: `${inv.customer.firstName} ${inv.customer.lastName}`,
           date: inv.paidAt?.toLocaleDateString(),
           subtotal: inv.subtotal,
           tax: inv.taxAmount,
@@ -70,7 +68,7 @@ router.get('/revenue', async (req, res) => {
 
       for (const inv of invoices) {
         doc.fontSize(10).text(
-          `${inv.invoiceNumber} | ${inv.customer.user.firstName} ${inv.customer.user.lastName} | $${inv.total.toFixed(2)}`
+          `${inv.invoiceNumber} | ${inv.customer.firstName} ${inv.customer.lastName} | $${inv.total.toFixed(2)}`
         );
       }
 
@@ -93,10 +91,9 @@ router.get('/repairs', async (req, res) => {
 
     const orders = await prisma.repairOrder.findMany({
       include: {
-        customer: { include: { user: { select: { firstName: true, lastName: true } } } },
+        customer: true,
         vehicle: true,
         service: true,
-        technician: { include: { user: { select: { firstName: true, lastName: true } } } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -117,12 +114,12 @@ router.get('/repairs', async (req, res) => {
       for (const o of orders) {
         sheet.addRow({
           orderNumber: o.orderNumber,
-          customer: `${o.customer.user.firstName} ${o.customer.user.lastName}`,
+          customer: `${o.customer.firstName} ${o.customer.lastName}`,
           vehicle: `${o.vehicle.year} ${o.vehicle.make} ${o.vehicle.model}`,
           status: o.status,
           service: o.service?.name || '-',
-          estimatedCost: o.estimatedCost,
-          finalCost: o.finalCost,
+          estimatedCost: o.grandTotal,
+          finalCost: o.grandTotal,
         });
       }
 
@@ -139,41 +136,6 @@ router.get('/repairs', async (req, res) => {
   }
 });
 
-router.get('/inventory', async (req, res) => {
-  try {
-    const format = req.query.format as string;
-    const parts = await prisma.part.findMany({ orderBy: { name: 'asc' } });
-
-    if (format === 'excel') {
-      const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet('Inventory Report');
-      sheet.columns = [
-        { header: 'Name', key: 'name', width: 25 },
-        { header: 'SKU', key: 'sku', width: 15 },
-        { header: 'Supplier', key: 'supplier', width: 20 },
-        { header: 'Stock', key: 'stock', width: 10 },
-        { header: 'Min Stock', key: 'minimumStock', width: 12 },
-        { header: 'Purchase Price', key: 'purchasePrice', width: 15 },
-        { header: 'Selling Price', key: 'sellingPrice', width: 15 },
-      ];
-
-      for (const p of parts) {
-        sheet.addRow(p);
-      }
-
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', 'attachment; filename=inventory-report.xlsx');
-      await workbook.xlsx.write(res);
-      return;
-    }
-
-    res.json(parts);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to generate inventory report' });
-  }
-});
-
 router.get('/services', async (_req, res) => {
   try {
     const services = await prisma.service.findMany({ where: { isActive: true } });
@@ -182,9 +144,9 @@ router.get('/services', async (_req, res) => {
         service: s.name,
         count: await prisma.repairOrder.count({ where: { serviceId: s.id } }),
         revenue: (await prisma.repairOrder.aggregate({
-          where: { serviceId: s.id, status: 'COMPLETED' },
-          _sum: { finalCost: true },
-        }))._sum.finalCost || 0,
+          where: { serviceId: s.id, status: { in: ['COMPLETED', 'DELIVERED'] } },
+          _sum: { grandTotal: true },
+        }))._sum.grandTotal || 0,
       }))
     );
 
@@ -200,7 +162,6 @@ router.get('/customers', async (_req, res) => {
   try {
     const customers = await prisma.customer.findMany({
       include: {
-        user: { select: { firstName: true, lastName: true, email: true, createdAt: true } },
         _count: { select: { vehicles: true, repairOrders: true, invoices: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -210,22 +171,6 @@ router.get('/customers', async (_req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to generate customers report' });
-  }
-});
-
-router.get('/employees', async (_req, res) => {
-  try {
-    const employees = await prisma.employee.findMany({
-      include: {
-        user: { select: { firstName: true, lastName: true, email: true, role: true } },
-        _count: { select: { repairOrders: true } },
-      },
-    });
-
-    res.json(employees);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to generate employees report' });
   }
 });
 

@@ -1,70 +1,32 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { Role } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { signToken } from '../lib/auth';
 import { validateBody } from '../middleware/validate';
-import { authenticate } from '../middleware/auth';
+import { authenticate, authorizeStaff } from '../middleware/auth';
 
 const router = Router();
 
-const registerSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
-  phone: z.string().optional(),
-});
+const STAFF_ROLES = ['ADMIN', 'MANAGER', 'MECHANIC', 'RECEPTIONIST'] as const;
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
 
-router.post('/register', validateBody(registerSchema), async (req, res) => {
-  try {
-    const { email, password, firstName, lastName, phone } = req.body;
-
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ error: 'Email already registered' });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 12);
-    const user = await prisma.user.create({
-      data: {
-        email,
-        password: hashedPassword,
-        firstName,
-        lastName,
-        phone,
-        role: Role.CUSTOMER,
-        customer: { create: {} },
-      },
-      select: { id: true, email: true, firstName: true, lastName: true, role: true, phone: true },
-    });
-
-    const token = signToken({ userId: user.id, email: user.email, role: user.role });
-
-    res.status(201).json({ user, token });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Registration failed' });
-  }
-});
-
 router.post('/login', validateBody(loginSchema), async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-      include: { customer: true, employee: true },
-    });
+    const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    if (!STAFF_ROLES.includes(user.role as (typeof STAFF_ROLES)[number])) {
+      return res.status(403).json({ error: 'Admin access only' });
     }
 
     const valid = await bcrypt.compare(password, user.password);
@@ -82,8 +44,6 @@ router.post('/login', validateBody(loginSchema), async (req, res) => {
         lastName: user.lastName,
         role: user.role,
         phone: user.phone,
-        customerId: user.customer?.id,
-        employeeId: user.employee?.id,
       },
       token,
     });
@@ -93,7 +53,7 @@ router.post('/login', validateBody(loginSchema), async (req, res) => {
   }
 });
 
-router.get('/me', authenticate, async (req, res) => {
+router.get('/me', authenticate, authorizeStaff, async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
@@ -104,8 +64,6 @@ router.get('/me', authenticate, async (req, res) => {
         lastName: true,
         role: true,
         phone: true,
-        customer: { select: { id: true, address: true, city: true, state: true, zipCode: true } },
-        employee: { select: { id: true, department: true } },
       },
     });
 
@@ -124,28 +82,17 @@ const updateProfileSchema = z.object({
   firstName: z.string().min(1).optional(),
   lastName: z.string().min(1).optional(),
   phone: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  zipCode: z.string().optional(),
 });
 
-router.put('/profile', authenticate, validateBody(updateProfileSchema), async (req, res) => {
+router.put('/profile', authenticate, authorizeStaff, validateBody(updateProfileSchema), async (req, res) => {
   try {
-    const { firstName, lastName, phone, address, city, state, zipCode } = req.body;
+    const { firstName, lastName, phone } = req.body;
 
     const user = await prisma.user.update({
       where: { id: req.user!.userId },
       data: { firstName, lastName, phone },
       select: { id: true, email: true, firstName: true, lastName: true, role: true, phone: true },
     });
-
-    if (address !== undefined || city !== undefined) {
-      await prisma.customer.updateMany({
-        where: { userId: req.user!.userId },
-        data: { address, city, state, zipCode },
-      });
-    }
 
     res.json(user);
   } catch (error) {

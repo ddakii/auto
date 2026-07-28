@@ -1,7 +1,5 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { Role } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { contains } from '../lib/db';
 import { validateBody, getPagination, paginatedResponse } from '../middleware/validate';
@@ -12,11 +10,10 @@ const router = Router();
 router.use(authenticate, authorizeStaff);
 
 const customerSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8).optional(),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
-  phone: z.string().optional(),
+  email: z.string().email(),
+  phone: z.string().min(1),
   address: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
@@ -32,10 +29,14 @@ router.get('/', async (req, res) => {
     const where = search
       ? {
           OR: [
-            { user: { firstName: contains(search) } },
-            { user: { lastName: contains(search) } },
-            { user: { email: contains(search) } },
-            { user: { phone: contains(search) } },
+            { firstName: contains(search) },
+            { lastName: contains(search) },
+            { email: contains(search) },
+            { phone: contains(search) },
+            { vehicles: { some: { make: contains(search) } } },
+            { vehicles: { some: { model: contains(search) } } },
+            { vehicles: { some: { vin: contains(search) } } },
+            { vehicles: { some: { licensePlate: contains(search) } } },
           ],
         }
       : {};
@@ -47,8 +48,7 @@ router.get('/', async (req, res) => {
         take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
-          user: { select: { id: true, email: true, firstName: true, lastName: true, phone: true, isActive: true } },
-          _count: { select: { vehicles: true, repairOrders: true } },
+          _count: { select: { vehicles: true, repairOrders: true, appointments: true, quoteRequests: true } },
         },
       }),
       prisma.customer.count({ where }),
@@ -66,13 +66,19 @@ router.get('/:id', async (req, res) => {
     const customer = await prisma.customer.findUnique({
       where: { id: String(req.params.id) },
       include: {
-        user: { select: { id: true, email: true, firstName: true, lastName: true, phone: true } },
-        vehicles: true,
         repairOrders: {
           orderBy: { createdAt: 'desc' },
-          take: 10,
-          include: { vehicle: true, service: true },
+          take: 20,
+          include: { vehicle: true, invoice: true },
         },
+        invoices: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+          include: { payments: true, vehicle: true },
+        },
+        appointments: { orderBy: { createdAt: 'desc' }, take: 20 },
+        quoteRequests: { orderBy: { createdAt: 'desc' }, take: 20 },
+        vehicles: true,
       },
     });
 
@@ -89,28 +95,21 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', validateBody(customerSchema), async (req, res) => {
   try {
-    const { email, password, firstName, lastName, phone, address, city, state, zipCode, notes } = req.body;
+    const data = req.body;
+    const existing = await prisma.customer.findFirst({
+      where: {
+        OR: [{ email: data.email.toLowerCase() }, { phone: data.phone }],
+      },
+    });
 
-    const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
-      return res.status(409).json({ error: 'Email already exists' });
+      return res.status(409).json({ error: 'Customer with this email or phone already exists', customer: existing });
     }
-
-    const hashedPassword = await bcrypt.hash(password || 'TempPass123!', 12);
 
     const customer = await prisma.customer.create({
       data: {
-        address,
-        city,
-        state,
-        zipCode,
-        notes,
-        user: {
-          create: { email, password: hashedPassword, firstName, lastName, phone, role: Role.CUSTOMER },
-        },
-      },
-      include: {
-        user: { select: { id: true, email: true, firstName: true, lastName: true, phone: true } },
+        ...data,
+        email: data.email.toLowerCase(),
       },
     });
 
@@ -123,28 +122,17 @@ router.post('/', validateBody(customerSchema), async (req, res) => {
 
 router.put('/:id', validateBody(customerSchema.partial()), async (req, res) => {
   try {
-    const customer = await prisma.customer.findUnique({
-      where: { id: String(req.params.id) },
-      include: { user: true },
-    });
-
+    const customer = await prisma.customer.findUnique({ where: { id: String(req.params.id) } });
     if (!customer) {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    const { firstName, lastName, phone, address, city, state, zipCode, notes, email } = req.body;
-
-    await prisma.user.update({
-      where: { id: customer.userId },
-      data: { firstName, lastName, phone, email },
-    });
+    const data = { ...req.body };
+    if (data.email) data.email = data.email.toLowerCase();
 
     const updated = await prisma.customer.update({
       where: { id: String(req.params.id) },
-      data: { address, city, state, zipCode, notes },
-      include: {
-        user: { select: { id: true, email: true, firstName: true, lastName: true, phone: true } },
-      },
+      data,
     });
 
     res.json(updated);
@@ -161,7 +149,7 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    await prisma.user.delete({ where: { id: customer.userId } });
+    await prisma.customer.delete({ where: { id: customer.id } });
     res.json({ message: 'Customer deleted' });
   } catch (error) {
     console.error(error);

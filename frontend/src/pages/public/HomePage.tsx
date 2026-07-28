@@ -41,7 +41,7 @@ export default function HomePage() {
               Expert Auto Repair You Can <span className="text-primary">Trust</span>
             </h1>
             <p className="mt-4 max-w-xl text-lg text-gray-300">
-              Premium automotive services with certified technicians, state-of-the-art equipment, and honest pricing.
+              Premium automotive services with certified technicians and state-of-the-art equipment. Request a free quote anytime.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <Link to="/booking" className="btn-primary">
@@ -95,8 +95,8 @@ export default function HomePage() {
                   <h3 className="text-lg font-bold">{service.name}</h3>
                   <p className="mt-2 text-sm text-gray line-clamp-2">{service.description}</p>
                   <div className="mt-4 flex items-center justify-between">
-                    <span className="font-bold text-primary">From ${service.estimatedPrice}</span>
-                    <span className="text-sm text-gray">{service.estimatedDuration} min</span>
+                    <Link to="/quote" className="text-sm font-semibold text-primary hover:underline">Request Quote</Link>
+                    <span className="text-sm text-gray">~{service.estimatedDuration} min</span>
                   </div>
                 </div>
               </FadeIn>

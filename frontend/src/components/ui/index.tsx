@@ -130,20 +130,29 @@ export function Modal({ isOpen, onClose, title, children }: { isOpen: boolean; o
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, 'default' | 'success' | 'warning' | 'danger' | 'info'> = {
     PENDING: 'warning',
+    ACCEPTED: 'info',
     CONFIRMED: 'info',
     COMPLETED: 'success',
+    DELIVERED: 'success',
     PAID: 'success',
+    UNPAID: 'danger',
+    PARTIALLY_PAID: 'warning',
+    REFUNDED: 'default',
     CANCELLED: 'danger',
     IN_PROGRESS: 'info',
     SCHEDULED: 'default',
+    VEHICLE_ARRIVED: 'info',
     DIAGNOSING: 'info',
     WAITING_FOR_PARTS: 'warning',
     READY_FOR_PICKUP: 'success',
     QUOTED: 'info',
     REVIEWING: 'warning',
-    DRAFT: 'default',
-    SENT: 'info',
-    OVERDUE: 'danger',
+    APPROVED: 'success',
+    REJECTED: 'danger',
+    MORE_INFO_NEEDED: 'warning',
+    CONVERTED: 'success',
+    ARRIVED: 'info',
+    RESCHEDULED: 'info',
   };
   return <Badge variant={map[status] || 'default'}>{status.replace(/_/g, ' ')}</Badge>;
 }

@@ -16,9 +16,7 @@ export default function Reports() {
   const reports = [
     { title: 'Revenue Report', type: 'revenue', desc: 'Paid invoices and revenue totals' },
     { title: 'Repairs Report', type: 'repairs', desc: 'All repair orders and statuses' },
-    { title: 'Inventory Report', type: 'inventory', desc: 'Current stock levels and pricing' },
     { title: 'Customers Report', type: 'customers', desc: 'Customer list with activity counts' },
-    { title: 'Employees Report', type: 'employees', desc: 'Staff roster and repair counts' },
   ];
 
   return (
@@ -37,17 +35,21 @@ export default function Reports() {
                   <Download className="h-4 w-4" /> PDF
                 </Button>
               )}
-              <Button size="sm" variant="outline" onClick={() => downloadReport(report.type, 'excel', `${report.type}-report.xlsx`)}>
-                <FileSpreadsheet className="h-4 w-4" /> Excel
-              </Button>
+              {(report.type === 'revenue' || report.type === 'repairs') && (
+                <Button size="sm" variant="outline" onClick={() => downloadReport(report.type, 'excel', `${report.type}-report.xlsx`)}>
+                  <FileSpreadsheet className="h-4 w-4" /> Excel
+                </Button>
+              )}
             </div>
           </Card>
         ))}
       </div>
 
-      {servicesReport && (
-        <Card className="mt-8">
-          <h3 className="mb-4 font-bold">Best-Selling Services</h3>
+      <Card className="mt-8">
+        <h3 className="mb-4 font-bold">Service Activity</h3>
+        {!servicesReport?.length ? (
+          <p className="py-6 text-center text-gray">No repair data yet.</p>
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b">
@@ -68,8 +70,8 @@ export default function Reports() {
               </tbody>
             </table>
           </div>
-        </Card>
-      )}
+        )}
+      </Card>
     </div>
   );
 }

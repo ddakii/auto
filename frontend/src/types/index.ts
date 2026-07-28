@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'MANAGER' | 'MECHANIC' | 'RECEPTIONIST' | 'CUSTOMER';
+export type Role = 'ADMIN' | 'MANAGER' | 'MECHANIC' | 'RECEPTIONIST';
 
 export interface User {
   id: string;
@@ -7,15 +7,6 @@ export interface User {
   lastName: string;
   role: Role;
   phone?: string;
-  customerId?: string;
-  employeeId?: string;
-  customer?: {
-    id: string;
-    address?: string;
-    city?: string;
-    state?: string;
-    zipCode?: string;
-  };
 }
 
 export interface Service {
@@ -24,7 +15,6 @@ export interface Service {
   slug: string;
   description: string;
   image?: string;
-  estimatedPrice: number;
   estimatedDuration: number;
 }
 
@@ -42,20 +32,27 @@ export interface PaginatedResponse<T> {
 
 export interface Customer {
   id: string;
-  user: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    phone?: string;
-    isActive?: boolean;
-  };
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
   address?: string;
   city?: string;
   state?: string;
   zipCode?: string;
   notes?: string;
-  _count?: { vehicles: number; repairOrders: number };
+  createdAt?: string;
+  vehicles?: Vehicle[];
+  appointments?: Appointment[];
+  quoteRequests?: QuoteRequest[];
+  repairOrders?: RepairOrder[];
+  invoices?: Invoice[];
+  _count?: {
+    vehicles: number;
+    repairOrders: number;
+    appointments?: number;
+    quoteRequests?: number;
+  };
 }
 
 export interface Vehicle {
@@ -70,7 +67,23 @@ export interface Vehicle {
   color?: string;
   engine?: string;
   transmission?: string;
-  customer?: { user: { firstName: string; lastName: string } };
+  customer?: Customer;
+}
+
+export interface RepairLaborItem {
+  id?: string;
+  description: string;
+  hours: number;
+  rate: number;
+  total: number;
+}
+
+export interface RepairPartItem {
+  id?: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
 }
 
 export interface RepairOrder {
@@ -78,32 +91,62 @@ export interface RepairOrder {
   orderNumber: string;
   customerId: string;
   vehicleId: string;
+  appointmentId?: string;
+  quoteRequestId?: string;
   status: string;
-  description?: string;
-  laborHours: number;
-  laborRate: number;
-  estimatedCost?: number;
-  finalCost?: number;
-  notes?: string;
-  photos: string[];
+  customerComplaint?: string;
+  technicianNotes?: string;
+  internalNotes?: string;
+  shopSupplies: number;
+  diagnosticFee: number;
+  environmentalFee: number;
+  otherCharges: number;
+  discountAmount: number;
+  discountPercent: number;
+  taxRate: number;
+  laborTotal: number;
+  partsTotal: number;
+  feesTotal: number;
+  discountTotal: number;
+  taxAmount: number;
+  grandTotal: number;
+  beforePhotos: string[];
+  afterPhotos: string[];
+  documents: string[];
   createdAt: string;
-  customer?: { user: { firstName: string; lastName: string; email: string } };
+  customer?: Customer;
   vehicle?: Vehicle;
   service?: Service;
-  technician?: { user: { firstName: string; lastName: string } };
-  parts?: { part: Part; quantity: number; unitPrice: number }[];
+  laborItems?: RepairLaborItem[];
+  partItems?: RepairPartItem[];
+  appointment?: { id: string; appointmentNumber: string };
+  quoteRequest?: { id: string; quoteNumber: string };
+  invoice?: {
+    id: string;
+    invoiceNumber: string;
+    status: string;
+    total?: number;
+    amountPaid?: number;
+    balanceDue?: number;
+  };
 }
 
-export interface Part {
+export interface InvoiceItem {
   id: string;
-  name: string;
-  sku: string;
-  supplier?: string;
-  purchasePrice: number;
-  sellingPrice: number;
-  stock: number;
-  minimumStock: number;
-  description?: string;
+  type: 'LABOR' | 'PART' | 'FEE';
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface Payment {
+  id: string;
+  amount: number;
+  method: string;
+  reference?: string;
+  notes?: string;
+  paidAt: string;
 }
 
 export interface Invoice {
@@ -111,27 +154,38 @@ export interface Invoice {
   invoiceNumber: string;
   customerId: string;
   status: string;
+  laborTotal: number;
+  partsTotal: number;
+  feesTotal: number;
   subtotal: number;
+  discountTotal: number;
   taxRate: number;
   taxAmount: number;
-  discount: number;
   total: number;
+  amountPaid: number;
+  balanceDue: number;
+  notes?: string;
+  terms?: string;
+  dueDate?: string;
   createdAt: string;
-  customer?: { user: { firstName: string; lastName: string; email: string } };
+  customer?: Customer;
   vehicle?: Vehicle;
   items?: InvoiceItem[];
-}
-
-export interface InvoiceItem {
-  id: string;
-  description: string;
-  quantity: number;
-  unitPrice: number;
-  total: number;
+  payments?: Payment[];
+  repairOrder?: { id: string; orderNumber: string; status?: string };
 }
 
 export interface Appointment {
   id: string;
+  appointmentNumber: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  vehicleMake: string;
+  vehicleModel: string;
+  vehicleYear: number;
+  vin?: string;
+  licensePlate?: string;
   serviceName: string;
   preferredDate: string;
   preferredTime: string;
@@ -139,11 +193,13 @@ export interface Appointment {
   notes?: string;
   service?: Service;
   vehicle?: Vehicle;
-  customer?: { user: { firstName: string; lastName: string; email: string; phone?: string } };
+  customer?: Customer;
+  repairOrder?: { id: string; orderNumber: string; status: string };
 }
 
 export interface QuoteRequest {
   id: string;
+  quoteNumber: string;
   name: string;
   phone: string;
   email: string;
@@ -153,12 +209,24 @@ export interface QuoteRequest {
   vin?: string;
   mileage?: number;
   serviceNeeded: string;
-  description?: string;
+  description: string;
+  notes?: string;
   photos: string[];
   preferredContact: string;
   status: string;
   quotedPrice?: number;
   quotedNotes?: string;
+  createdAt: string;
+  customer?: Customer;
+  repairOrder?: { id: string; orderNumber: string; status: string };
+}
+
+export interface ActivityLog {
+  id: string;
+  action: string;
+  entity: string;
+  entityId?: string;
+  details?: string;
   createdAt: string;
 }
 
@@ -166,24 +234,10 @@ export interface DashboardStats {
   todayAppointments: number;
   pendingQuotes: number;
   activeRepairs: number;
+  completedRepairs: number;
+  unpaidInvoices: number;
   monthlyRevenue: number;
   totalCustomers: number;
-  totalVehicles: number;
-  lowStockAlerts: number;
-}
-
-export interface Employee {
-  id: string;
-  department?: string;
-  salary?: number;
-  user: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    phone?: string;
-    role: Role;
-    isActive?: boolean;
-  };
-  _count?: { repairOrders: number };
+  upcomingAppointments: Appointment[];
+  recentActivity: ActivityLog[];
 }

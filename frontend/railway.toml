@@ -1,0 +1,12 @@
+# Frontend service on Railway
+# Root Directory in Railway dashboard: frontend
+# Set build arg VITE_API_URL to your backend public URL + /api
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, Navigate, Outlet } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, Car, Wrench, Package, FileText, UserCog,
+  LayoutDashboard, Users, Car, Wrench, FileText,
   BarChart3, Search, Menu, X, LogOut, Calendar, MessageSquareQuote,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -14,9 +14,7 @@ const navItems = [
   { to: '/admin/customers', icon: Users, label: 'Customers', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'] },
   { to: '/admin/vehicles', icon: Car, label: 'Vehicles', roles: ['ADMIN', 'MANAGER', 'MECHANIC', 'RECEPTIONIST'] },
   { to: '/admin/repairs', icon: Wrench, label: 'Repair Orders', roles: ['ADMIN', 'MANAGER', 'MECHANIC'] },
-  { to: '/admin/inventory', icon: Package, label: 'Inventory', roles: ['ADMIN', 'MANAGER'] },
   { to: '/admin/invoices', icon: FileText, label: 'Invoices', roles: ['ADMIN', 'MANAGER', 'RECEPTIONIST'] },
-  { to: '/admin/employees', icon: UserCog, label: 'Employees', roles: ['ADMIN', 'MANAGER'] },
   { to: '/admin/reports', icon: BarChart3, label: 'Reports', roles: ['ADMIN', 'MANAGER'] },
 ];
 
@@ -118,81 +116,4 @@ export function AdminLayout() {
       )}
     </div>
   );
-}
-
-export function CustomerLayout() {
-  const { user, isLoading, isCustomer, logout } = useAuth();
-  const location = useLocation();
-
-  if (isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
-  if (!user || !isCustomer) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  const portalLinks = [
-    { to: '/portal', label: 'Overview' },
-    { to: '/portal/appointments', label: 'Appointments' },
-    { to: '/portal/quotes', label: 'Quotes' },
-    { to: '/portal/repairs', label: 'Repairs' },
-    { to: '/portal/invoices', label: 'Invoices' },
-    { to: '/portal/profile', label: 'Profile' },
-  ];
-
-  return (
-    <div className="min-h-screen bg-light">
-      <header className="bg-dark text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-          <Link to="/portal">
-            <img src="/images/logo.png" alt="Logo" className="h-10 brightness-0 invert" />
-          </Link>
-          <div className="flex items-center gap-4">
-            <span className="hidden text-sm sm:block">Welcome, {user.firstName}</span>
-            <button onClick={logout} className="text-sm hover:text-primary">Logout</button>
-          </div>
-        </div>
-        <nav className="border-t border-gray-700">
-          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4">
-            {portalLinks.map(link => (
-              <Link
-                key={link.to}
-                to={link.to}
-                className={`whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors ${
-                  location.pathname === link.to ? 'border-b-2 border-primary text-primary' : 'text-gray-300 hover:text-white'
-                }`}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
-        </nav>
-      </header>
-      <main className="mx-auto max-w-7xl p-4 md:p-6">
-        <Outlet />
-      </main>
-    </div>
-  );
-}
-
-export function ProtectedRoute({ children, staffOnly = false }: { children: React.ReactNode; staffOnly?: boolean }) {
-  const { user, isLoading, isStaff } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
-  if (!user) return <Navigate to="/login" replace />;
-  if (staffOnly && !isStaff) return <Navigate to="/portal" replace />;
-
-  return <>{children}</>;
 }

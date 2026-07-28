@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, Plus } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { api } from '../../lib/api';
-import { Input, Button } from '../../components/ui';
+import { Input } from '../../components/ui';
 import { Skeleton } from '../../components/ui/Motion';
 import type { Customer, PaginatedResponse } from '../../types';
 
 export default function Customers() {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
 
@@ -17,17 +19,19 @@ export default function Customers() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Customers</h1>
-          <p className="text-gray">Manage customer accounts</p>
-        </div>
-        <Button><Plus className="h-4 w-4" /> Add Customer</Button>
+      <div>
+        <h1 className="text-2xl font-bold">Customers</h1>
+        <p className="text-gray">Customers are created automatically from bookings and quotes</p>
       </div>
 
       <div className="relative mt-6 max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray" />
-        <Input placeholder="Search customers..." className="pl-10" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+        <Input
+          placeholder="Search by name, phone, email, or vehicle..."
+          className="pl-10"
+          value={search}
+          onChange={e => { setSearch(e.target.value); setPage(1); }}
+        />
       </div>
 
       <div className="mt-6 overflow-x-auto">
@@ -44,12 +48,20 @@ export default function Customers() {
           <tbody>
             {isLoading ? (
               <tr><td colSpan={5} className="p-4"><Skeleton className="h-8" /></td></tr>
+            ) : !data?.data.length ? (
+              <tr>
+                <td colSpan={5} className="p-8 text-center text-gray">No customers yet.</td>
+              </tr>
             ) : (
-              data?.data.map(c => (
-                <tr key={c.id} className="border-b hover:bg-gray-50">
-                  <td className="p-3 font-medium">{c.user.firstName} {c.user.lastName}</td>
-                  <td className="p-3">{c.user.email}</td>
-                  <td className="p-3">{c.user.phone || '-'}</td>
+              data.data.map(c => (
+                <tr
+                  key={c.id}
+                  className="cursor-pointer border-b hover:bg-gray-50"
+                  onClick={() => navigate(`/admin/customers/${c.id}`)}
+                >
+                  <td className="p-3 font-medium text-primary">{c.firstName} {c.lastName}</td>
+                  <td className="p-3">{c.email}</td>
+                  <td className="p-3">{c.phone || '-'}</td>
                   <td className="p-3">{c._count?.vehicles || 0}</td>
                   <td className="p-3">{c._count?.repairOrders || 0}</td>
                 </tr>

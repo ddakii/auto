@@ -19,7 +19,7 @@ export default function LoginPage() {
   const location = useLocation();
   const [error, setError] = useState('');
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
+  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/admin';
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -28,15 +28,8 @@ export default function LoginPage() {
   const onSubmit = async (data: FormData) => {
     try {
       setError('');
-      const user = await login(data.email, data.password);
-      const staffRoles = ['ADMIN', 'MANAGER', 'MECHANIC', 'RECEPTIONIST'];
-      if (from) {
-        navigate(from);
-      } else if (staffRoles.includes(user.role)) {
-        navigate('/admin');
-      } else {
-        navigate('/portal');
-      }
+      await login(data.email, data.password);
+      navigate(from);
     } catch {
       setError('Invalid email or password');
     }
@@ -49,8 +42,8 @@ export default function LoginPage() {
           <Link to="/">
             <img src="/images/logo.png" alt="Logo" className="mx-auto h-16" />
           </Link>
-          <h1 className="mt-4 text-2xl font-bold">Sign In</h1>
-          <p className="mt-1 text-gray">Access your account</p>
+          <h1 className="mt-4 text-2xl font-bold">Owner Login</h1>
+          <p className="mt-1 text-gray">Sign in to manage your shop</p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="card mt-8 space-y-4">
@@ -61,14 +54,8 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-4 text-center text-sm text-gray">
-          Don't have an account? <Link to="/register" className="font-semibold text-primary hover:underline">Register</Link>
+          <Link to="/" className="hover:text-primary">← Back to website</Link>
         </p>
-
-        <div className="mt-6 rounded-lg bg-gray-100 p-4 text-xs text-gray">
-          <p className="font-semibold">Demo Accounts:</p>
-          <p>Admin: admin@autorepair.com / admin123</p>
-          <p>Customer: customer1@example.com / admin123</p>
-        </div>
       </div>
     </div>
   );

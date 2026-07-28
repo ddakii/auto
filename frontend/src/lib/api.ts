@@ -53,9 +53,15 @@ export const api = {
   post: <T>(endpoint: string, data?: unknown) =>
     request<T>(endpoint, { method: 'POST', body: data instanceof FormData ? data : JSON.stringify(data) }),
   put: <T>(endpoint: string, data?: unknown) =>
-    request<T>(endpoint, { method: 'PUT', body: JSON.stringify(data) }),
+    request<T>(endpoint, {
+      method: 'PUT',
+      body: data instanceof FormData ? data : JSON.stringify(data ?? {}),
+    }),
   patch: <T>(endpoint: string, data?: unknown) =>
-    request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(data) }),
+    request<T>(endpoint, {
+      method: 'PATCH',
+      body: data instanceof FormData ? data : JSON.stringify(data ?? {}),
+    }),
   delete: <T>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' }),
 
   download: async (endpoint: string, filename: string) => {

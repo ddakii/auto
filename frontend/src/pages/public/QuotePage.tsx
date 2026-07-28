@@ -2,25 +2,20 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useQuery } from '@tanstack/react-query';
 import { Upload, CheckCircle } from 'lucide-react';
 import { api } from '../../lib/api';
-import { Button, Input, Textarea, Select } from '../../components/ui';
+import { Button, Input, Textarea } from '../../components/ui';
 import { FadeIn } from '../../components/ui/Motion';
-import type { Service } from '../../types';
 
 const schema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: z.string().min(1, 'Full name is required'),
   phone: z.string().min(1, 'Phone is required'),
   email: z.string().email('Valid email required'),
   vehicleMake: z.string().min(1, 'Make is required'),
   vehicleModel: z.string().min(1, 'Model is required'),
   vehicleYear: z.coerce.number().int().min(1900).max(2030),
-  vin: z.string().optional(),
-  mileage: z.coerce.number().int().optional(),
-  serviceNeeded: z.string().min(1, 'Service is required'),
-  description: z.string().optional(),
-  preferredContact: z.enum(['EMAIL', 'PHONE', 'SMS']),
+  description: z.string().min(1, 'Problem description is required'),
+  notes: z.string().optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -28,26 +23,26 @@ type FormData = z.infer<typeof schema>;
 export default function QuotePage() {
   const [submitted, setSubmitted] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
-
-  const { data: services } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => api.get<Service[]>('/services'),
-  });
+  const [error, setError] = useState('');
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { preferredContact: 'EMAIL' },
   });
 
   const onSubmit = async (data: FormData) => {
-    const formData = new FormData();
-    Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined) formData.append(key, String(value));
-    });
-    photos.forEach(photo => formData.append('photos', photo));
+    try {
+      setError('');
+      const formData = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') formData.append(key, String(value));
+      });
+      photos.forEach(photo => formData.append('photos', photo));
 
-    await api.post('/quotes', formData);
-    setSubmitted(true);
+      await api.post('/quotes', formData);
+      setSubmitted(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to submit quote');
+    }
   };
 
   if (submitted) {
@@ -64,67 +59,54 @@ export default function QuotePage() {
     );
   }
 
+  const currentYear = new Date().getFullYear();
+
   return (
     <div className="py-12">
       <div className="mx-auto max-w-3xl px-4">
         <FadeIn>
           <div className="text-center">
             <h1 className="section-title">Request a Quote</h1>
-            <p className="section-subtitle">Tell us about your vehicle and we'll provide an estimate</p>
+            <p className="section-subtitle">No login required — describe the issue and we'll send an estimate</p>
           </div>
         </FadeIn>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-6">
+          {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Full Name" {...register('name')} error={errors.name?.message} />
-            <Input label="Phone" {...register('phone')} error={errors.phone?.message} />
+            <Input label="Phone Number" {...register('phone')} error={errors.phone?.message} />
           </div>
           <Input label="Email" type="email" {...register('email')} error={errors.email?.message} />
 
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label="Vehicle Make" {...register('vehicleMake')} error={errors.vehicleMake?.message} />
             <Input label="Vehicle Model" {...register('vehicleModel')} error={errors.vehicleModel?.message} />
-            <Input label="Year" type="number" {...register('vehicleYear')} error={errors.vehicleYear?.message} />
+            <Input label="Vehicle Year" type="number" placeholder={String(currentYear)} {...register('vehicleYear')} error={errors.vehicleYear?.message} />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="VIN (optional)" {...register('vin')} />
-            <Input label="Mileage" type="number" {...register('mileage')} />
-          </div>
-
-          <Select
-            label="Service Needed"
-            options={[
-              { value: '', label: 'Select a service...' },
-              ...(services?.map(s => ({ value: s.name, label: s.name })) || []),
-            ]}
-            {...register('serviceNeeded')}
-            error={errors.serviceNeeded?.message}
-          />
-
-          <Textarea label="Description of Issue" {...register('description')} />
-
-          <Select
-            label="Preferred Contact Method"
-            options={[
-              { value: 'EMAIL', label: 'Email' },
-              { value: 'PHONE', label: 'Phone' },
-              { value: 'SMS', label: 'SMS' },
-            ]}
-            {...register('preferredContact')}
-          />
+          <Textarea label="Problem Description" {...register('description')} error={errors.description?.message} />
 
           <div>
-            <label className="block text-sm font-medium">Upload Photos (optional)</label>
+            <label className="block text-sm font-medium">Upload Images (optional)</label>
             <div className="mt-2 flex items-center gap-4">
               <label className="flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-3 hover:border-primary">
                 <Upload className="h-5 w-5 text-gray" />
                 <span className="text-sm">Choose files</span>
-                <input type="file" multiple accept="image/*" className="hidden" onChange={e => setPhotos(Array.from(e.target.files || []))} />
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => setPhotos(Array.from(e.target.files || []))}
+                />
               </label>
               {photos.length > 0 && <span className="text-sm text-gray">{photos.length} file(s) selected</span>}
             </div>
           </div>
+
+          <Textarea label="Additional Notes" {...register('notes')} />
 
           <Button type="submit" loading={isSubmitting} className="w-full">Submit Quote Request</Button>
         </form>

@@ -29,20 +29,13 @@ export function Header() {
             </a>
           </div>
           <div className="flex items-center gap-3">
-            {user ? (
+            {user && isStaff ? (
               <>
-                {isStaff ? (
-                  <Link to="/admin" className="hover:text-primary">Dashboard</Link>
-                ) : (
-                  <Link to="/portal" className="hover:text-primary">My Portal</Link>
-                )}
+                <Link to="/admin" className="hover:text-primary">Dashboard</Link>
                 <button onClick={logout} className="hover:text-primary">Logout</button>
               </>
             ) : (
-              <>
-                <Link to="/login" className="hover:text-primary">Login</Link>
-                <Link to="/register" className="hover:text-primary">Register</Link>
-              </>
+              <Link to="/login" className="hover:text-primary">Owner Login</Link>
             )}
           </div>
         </div>
@@ -104,7 +97,7 @@ export function Footer() {
           <div>
             <img src="/images/logo.png" alt="AutoRepair Pro" className="mb-4 h-16 w-auto brightness-0 invert" />
             <p className="text-sm text-gray-400">
-              Premium automotive repair services with expert technicians and honest pricing since 2005.
+              Premium automotive repair services with expert technicians since 2005.
             </p>
           </div>
           <div>

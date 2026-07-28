@@ -43,9 +43,7 @@ router.get('/', authenticate, authorizeStaff, async (req, res) => {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        include: {
-          customer: { include: { user: { select: { firstName: true, lastName: true } } } },
-        },
+        include: { customer: true },
       }),
       prisma.vehicle.count({ where }),
     ]);
@@ -57,31 +55,12 @@ router.get('/', authenticate, authorizeStaff, async (req, res) => {
   }
 });
 
-router.get('/my', authenticate, async (req, res) => {
-  try {
-    const customer = await prisma.customer.findUnique({ where: { userId: req.user!.userId } });
-    if (!customer) {
-      return res.json([]);
-    }
-
-    const vehicles = await prisma.vehicle.findMany({
-      where: { customerId: customer.id },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    res.json(vehicles);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to fetch vehicles' });
-  }
-});
-
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorizeStaff, async (req, res) => {
   try {
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: String(req.params.id) },
       include: {
-        customer: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
+        customer: true,
         repairOrders: { orderBy: { createdAt: 'desc' }, take: 10, include: { service: true } },
       },
     });
@@ -99,7 +78,7 @@ router.get('/:id', authenticate, async (req, res) => {
 
 router.post('/', authenticate, authorizeStaff, validateBody(vehicleSchema), async (req, res) => {
   try {
-    const vehicle = await prisma.vehicle.create({ data: req.body });
+    const vehicle = await prisma.vehicle.create({ data: req.body, include: { customer: true } });
     res.status(201).json(vehicle);
   } catch (error) {
     console.error(error);
@@ -112,6 +91,7 @@ router.put('/:id', authenticate, authorizeStaff, validateBody(vehicleSchema.part
     const vehicle = await prisma.vehicle.update({
       where: { id: String(req.params.id) },
       data: req.body,
+      include: { customer: true },
     });
     res.json(vehicle);
   } catch (error) {

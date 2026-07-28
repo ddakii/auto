@@ -14,9 +14,7 @@ import contactRoutes from './routes/contact';
 import customersRoutes from './routes/customers';
 import vehiclesRoutes from './routes/vehicles';
 import repairsRoutes from './routes/repairs';
-import inventoryRoutes from './routes/inventory';
 import invoicesRoutes from './routes/invoices';
-import employeesRoutes from './routes/employees';
 import dashboardRoutes from './routes/dashboard';
 import searchRoutes from './routes/search';
 import reportsRoutes from './routes/reports';
@@ -53,7 +51,6 @@ const authLimiter = rateLimit({
   message: { error: 'Too many login attempts, please try again later' },
 });
 app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
 
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
@@ -69,9 +66,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/customers', customersRoutes);
 app.use('/api/vehicles', vehiclesRoutes);
 app.use('/api/repairs', repairsRoutes);
-app.use('/api/inventory', inventoryRoutes);
 app.use('/api/invoices', invoicesRoutes);
-app.use('/api/employees', employeesRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/reports', reportsRoutes);

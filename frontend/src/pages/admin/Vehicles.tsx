@@ -18,7 +18,7 @@ export default function Vehicles() {
   return (
     <div>
       <h1 className="text-2xl font-bold">Vehicles</h1>
-      <p className="text-gray">Manage customer vehicles</p>
+      <p className="text-gray">Vehicles linked to customer records</p>
 
       <div className="relative mt-6 max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray" />
@@ -39,11 +39,15 @@ export default function Vehicles() {
           <tbody>
             {isLoading ? (
               <tr><td colSpan={5} className="p-4"><Skeleton className="h-8" /></td></tr>
+            ) : !data?.data.length ? (
+              <tr>
+                <td colSpan={5} className="p-8 text-center text-gray">No vehicles yet.</td>
+              </tr>
             ) : (
-              data?.data.map(v => (
+              data.data.map(v => (
                 <tr key={v.id} className="border-b hover:bg-gray-50">
                   <td className="p-3 font-medium">{v.year} {v.make} {v.model}</td>
-                  <td className="p-3">{v.customer?.user.firstName} {v.customer?.user.lastName}</td>
+                  <td className="p-3">{v.customer ? `${v.customer.firstName} ${v.customer.lastName}` : '-'}</td>
                   <td className="p-3 font-mono text-xs">{v.vin || '-'}</td>
                   <td className="p-3">{v.licensePlate || '-'}</td>
                   <td className="p-3">{v.mileage?.toLocaleString() || '-'}</td>

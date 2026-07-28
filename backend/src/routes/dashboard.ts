@@ -6,6 +6,15 @@ const router = Router();
 
 router.use(authenticate, authorizeStaff);
 
+const ACTIVE_REPAIR_STATUSES = [
+  'PENDING',
+  'SCHEDULED',
+  'VEHICLE_ARRIVED',
+  'DIAGNOSING',
+  'WAITING_FOR_PARTS',
+  'IN_PROGRESS',
+] as const;
+
 router.get('/stats', async (_req, res) => {
   try {
     const today = new Date();
@@ -16,14 +25,19 @@ router.get('/stats', async (_req, res) => {
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59);
 
+    const upcomingEnd = new Date(today);
+    upcomingEnd.setDate(upcomingEnd.getDate() + 7);
+
     const [
       todayAppointments,
       pendingQuotes,
       activeRepairs,
+      completedRepairs,
+      unpaidInvoices,
       monthlyRevenue,
       totalCustomers,
-      totalVehicles,
-      lowStockParts,
+      upcomingAppointments,
+      recentActivity,
     ] = await Promise.all([
       prisma.appointment.count({
         where: {
@@ -31,9 +45,17 @@ router.get('/stats', async (_req, res) => {
           status: { notIn: ['CANCELLED'] },
         },
       }),
-      prisma.quoteRequest.count({ where: { status: { in: ['PENDING', 'REVIEWING'] } } }),
+      prisma.quoteRequest.count({
+        where: { status: { in: ['PENDING', 'REVIEWING', 'MORE_INFO_NEEDED'] } },
+      }),
       prisma.repairOrder.count({
-        where: { status: { in: ['SCHEDULED', 'DIAGNOSING', 'WAITING_FOR_PARTS', 'IN_PROGRESS'] } },
+        where: { status: { in: [...ACTIVE_REPAIR_STATUSES] } },
+      }),
+      prisma.repairOrder.count({
+        where: { status: { in: ['COMPLETED', 'DELIVERED'] } },
+      }),
+      prisma.invoice.count({
+        where: { status: { in: ['UNPAID', 'PARTIALLY_PAID'] } },
       }),
       prisma.invoice.aggregate({
         where: {
@@ -43,20 +65,31 @@ router.get('/stats', async (_req, res) => {
         _sum: { total: true },
       }),
       prisma.customer.count(),
-      prisma.vehicle.count(),
-      prisma.part.findMany(),
+      prisma.appointment.findMany({
+        where: {
+          preferredDate: { gte: today, lte: upcomingEnd },
+          status: { in: ['PENDING', 'ACCEPTED', 'RESCHEDULED'] },
+        },
+        orderBy: [{ preferredDate: 'asc' }, { preferredTime: 'asc' }],
+        take: 8,
+        include: { customer: true, vehicle: true },
+      }),
+      prisma.activityLog.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
     ]);
-
-    const lowStock = lowStockParts.filter(p => p.stock <= p.minimumStock).length;
 
     res.json({
       todayAppointments,
       pendingQuotes,
       activeRepairs,
+      completedRepairs,
+      unpaidInvoices,
       monthlyRevenue: monthlyRevenue._sum.total || 0,
       totalCustomers,
-      totalVehicles,
-      lowStockAlerts: lowStock,
+      upcomingAppointments,
+      recentActivity,
     });
   } catch (error) {
     console.error(error);
@@ -126,7 +159,17 @@ router.get('/charts/appointments', async (req, res) => {
 
 router.get('/charts/repairs', async (_req, res) => {
   try {
-    const statuses = ['SCHEDULED', 'DIAGNOSING', 'WAITING_FOR_PARTS', 'IN_PROGRESS', 'READY_FOR_PICKUP', 'COMPLETED', 'CANCELLED'] as const;
+    const statuses = [
+      'PENDING',
+      'SCHEDULED',
+      'VEHICLE_ARRIVED',
+      'DIAGNOSING',
+      'WAITING_FOR_PARTS',
+      'IN_PROGRESS',
+      'COMPLETED',
+      'DELIVERED',
+      'CANCELLED',
+    ] as const;
 
     const data = await Promise.all(
       statuses.map(async status => ({
@@ -135,7 +178,7 @@ router.get('/charts/repairs', async (_req, res) => {
       }))
     );
 
-    res.json(data);
+    res.json(data.filter(d => d.count > 0));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to fetch repairs chart' });
