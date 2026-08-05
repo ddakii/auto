@@ -206,22 +206,33 @@ export function drawPdfTable(
 }
 
 export function drawPdfFooter(doc: PDFKit.PDFDocument) {
-  const range = doc.bufferedPageRange();
-  for (let i = range.start; i < range.start + range.count; i++) {
-    doc.switchToPage(i);
+  // Capture count before writing — footer text below the margin can auto-add pages
+  // unless lineBreak is disabled.
+  const { start, count } = doc.bufferedPageRange();
+  const generatedAt = new Date().toLocaleString('en-US');
+
+  for (let i = 0; i < count; i++) {
+    doc.switchToPage(start + i);
+
     const left = doc.page.margins.left;
-    const right = doc.page.width - doc.page.margins.right;
-    const y = doc.page.height - 36;
-    doc.fillColor(brand.line).rect(left, y - 10, right - left, 1).fill();
-    doc.fillColor(brand.muted).font('Helvetica').fontSize(8)
-      .text(`${brand.name} · Generated ${new Date().toLocaleString('en-US')}`, left, y, {
-        width: (right - left) * 0.7,
-        align: 'left',
-      })
-      .text(`Page ${i - range.start + 1} of ${range.count}`, left, y, {
-        width: right - left,
-        align: 'right',
-      });
+    const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const y = doc.page.height - 32;
+
+    doc.save();
+    doc.fillColor(brand.line).rect(left, y - 8, width, 1).fill();
+    doc.fillColor(brand.muted).font('Helvetica').fontSize(8);
+    // lineBreak: false keeps PDFKit from creating blank overflow pages in the margin
+    doc.text(`${brand.name} · Generated ${generatedAt}`, left, y, {
+      width: width * 0.65,
+      align: 'left',
+      lineBreak: false,
+    });
+    doc.text(`Page ${i + 1} of ${count}`, left + width * 0.65, y, {
+      width: width * 0.35,
+      align: 'right',
+      lineBreak: false,
+    });
+    doc.restore();
   }
 }
 
