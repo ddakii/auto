@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import PDFDocument from 'pdfkit';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import prisma from '../lib/prisma';
@@ -7,6 +6,15 @@ import { nextNumber } from '../lib/customers';
 import { validateBody, getPagination, paginatedResponse } from '../middleware/validate';
 import { authenticate, authorizeStaff } from '../middleware/auth';
 import { sendEmail } from '../lib/email';
+import {
+  brand,
+  createPdf,
+  drawInfoCard,
+  drawPdfFooter,
+  drawPdfHeader,
+  money,
+  shortDate,
+} from '../lib/documents';
 
 const router = Router();
 
@@ -132,49 +140,45 @@ router.get('/:id/pdf', authenticate, authorizeStaff, async (req, res) => {
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${invoice.invoiceNumber}.pdf"`);
+    const doc = createPdf(res, `${invoice.invoiceNumber}.pdf`, { bufferPages: true });
+    const left = doc.page.margins.left;
+    const right = doc.page.width - doc.page.margins.right;
+    const contentW = right - left;
 
-    const doc = new PDFDocument({ margin: 50 });
-    doc.pipe(res);
+    drawPdfHeader(doc, {
+      title: 'Invoice',
+      subtitle: `#${invoice.invoiceNumber}`,
+      badge: invoice.status.replace(/_/g, ' '),
+    });
 
-    doc.fontSize(22).fillColor('#DC2626').text('AutoRepair Pro', { align: 'left' });
-    doc.fontSize(10).fillColor('#666')
-      .text('123 Auto Drive, Springfield, CA 90210')
-      .text('(555) 123-4567 · info@autorepair.com');
-    doc.moveDown();
+    const cardY = doc.y;
+    const cardH = 96;
+    const cardW = (contentW - 12) / 2;
 
-    doc.fontSize(20).fillColor('#111').text('INVOICE', { align: 'right' });
-    doc.fontSize(10)
-      .text(`#${invoice.invoiceNumber}`, { align: 'right' })
-      .text(`Date: ${invoice.createdAt.toLocaleDateString()}`, { align: 'right' })
-      .text(`Due: ${invoice.dueDate ? invoice.dueDate.toLocaleDateString() : 'Upon receipt'}`, { align: 'right' })
-      .text(`Status: ${invoice.status.replace(/_/g, ' ')}`, { align: 'right' });
-    doc.moveDown();
-
-    doc.fontSize(12).fillColor('#111').text('Bill To');
-    doc.fontSize(10)
-      .text(`${invoice.customer.firstName} ${invoice.customer.lastName}`)
-      .text(invoice.customer.email)
-      .text(invoice.customer.phone);
+    const customerLines = [
+      `${invoice.customer.firstName} ${invoice.customer.lastName}`,
+      invoice.customer.email,
+      invoice.customer.phone,
+    ];
     if (invoice.customer.address) {
-      doc.text(`${invoice.customer.address}, ${invoice.customer.city || ''} ${invoice.customer.state || ''} ${invoice.customer.zipCode || ''}`);
+      customerLines.push(
+        `${invoice.customer.address}${invoice.customer.city ? `, ${invoice.customer.city}` : ''}${invoice.customer.state ? ` ${invoice.customer.state}` : ''}${invoice.customer.zipCode ? ` ${invoice.customer.zipCode}` : ''}`
+      );
     }
-    doc.moveDown();
+    drawInfoCard(doc, left, cardY, cardW, cardH, 'Bill to', customerLines);
 
+    const metaLines = [
+      `Issued ${shortDate(invoice.createdAt)}`,
+      `Due ${invoice.dueDate ? shortDate(invoice.dueDate) : 'Upon receipt'}`,
+    ];
+    if (invoice.repairOrder) metaLines.push(`RO ${invoice.repairOrder.orderNumber}`);
     if (invoice.vehicle) {
-      doc.fontSize(12).text('Vehicle');
-      doc.fontSize(10).text(`${invoice.vehicle.year} ${invoice.vehicle.make} ${invoice.vehicle.model}`);
-      if (invoice.vehicle.vin) doc.text(`VIN: ${invoice.vehicle.vin}`);
-      if (invoice.vehicle.licensePlate) doc.text(`Plate: ${invoice.vehicle.licensePlate}`);
-      if (invoice.vehicle.mileage) doc.text(`Mileage: ${invoice.vehicle.mileage.toLocaleString()}`);
-      doc.moveDown();
+      metaLines.push(`${invoice.vehicle.year} ${invoice.vehicle.make} ${invoice.vehicle.model}`);
+      if (invoice.vehicle.licensePlate) metaLines.push(`Plate ${invoice.vehicle.licensePlate}`);
+      if (invoice.vehicle.vin) metaLines.push(`VIN ${invoice.vehicle.vin}`);
     }
-
-    if (invoice.repairOrder) {
-      doc.fontSize(10).fillColor('#666').text(`Repair Order: ${invoice.repairOrder.orderNumber}`);
-      doc.moveDown(0.5);
-    }
+    drawInfoCard(doc, left + cardW + 12, cardY, cardW, cardH, 'Details', metaLines);
+    doc.y = cardY + cardH + 20;
 
     const labor = invoice.items.filter(i => i.type === 'LABOR');
     const parts = invoice.items.filter(i => i.type === 'PART');
@@ -182,57 +186,87 @@ router.get('/:id/pdf', authenticate, authorizeStaff, async (req, res) => {
 
     const drawSection = (title: string, rows: typeof invoice.items, qtyLabel: string) => {
       if (!rows.length) return;
-      doc.fontSize(12).fillColor('#111').text(title);
-      doc.moveDown(0.3);
+      if (doc.y > 680) doc.addPage();
+
+      doc.fillColor(brand.ink).font('Helvetica-Bold').fontSize(11).text(title, left, doc.y);
+      doc.moveDown(0.35);
+
       const top = doc.y;
-      doc.rect(50, top, 495, 18).fill('#1F2937');
-      doc.fillColor('#fff').fontSize(9)
-        .text('Description', 55, top + 4, { width: 250 })
-        .text(qtyLabel, 310, top + 4, { width: 60 })
-        .text('Rate', 380, top + 4, { width: 70 })
-        .text('Total', 460, top + 4, { width: 70 });
-      let y = top + 22;
-      doc.fillColor('#111');
-      for (const item of rows) {
-        doc.text(item.description, 55, y, { width: 250 })
-          .text(String(item.quantity), 310, y, { width: 60 })
-          .text(`$${item.unitPrice.toFixed(2)}`, 380, y, { width: 70 })
-          .text(`$${item.total.toFixed(2)}`, 460, y, { width: 70 });
-        y += 18;
+      doc.roundedRect(left, top, contentW, 22, 4).fill(brand.headerBg);
+      doc.fillColor(brand.white).font('Helvetica-Bold').fontSize(8)
+        .text('Description', left + 10, top + 7, { width: 250 })
+        .text(qtyLabel, left + 270, top + 7, { width: 55, align: 'right' })
+        .text('Rate', left + 340, top + 7, { width: 70, align: 'right' })
+        .text('Amount', left + 420, top + 7, { width: contentW - 430, align: 'right' });
+
+      let y = top + 26;
+      rows.forEach((item, idx) => {
         if (y > 700) {
           doc.addPage();
-          y = 50;
+          y = doc.page.margins.top;
         }
-      }
-      doc.y = y + 8;
+        if (idx % 2 === 1) {
+          doc.rect(left, y - 2, contentW, 20).fill(brand.zebra);
+        }
+        doc.fillColor(brand.ink).font('Helvetica').fontSize(9)
+          .text(item.description, left + 10, y, { width: 250, ellipsis: true })
+          .text(String(item.quantity), left + 270, y, { width: 55, align: 'right' })
+          .text(money(item.unitPrice), left + 340, y, { width: 70, align: 'right' })
+          .text(money(item.total), left + 420, y, { width: contentW - 430, align: 'right' });
+        y += 20;
+      });
+      doc.y = y + 10;
     };
 
     drawSection('Labor', labor, 'Hours');
     drawSection('Parts', parts, 'Qty');
     drawSection('Fees', fees, 'Qty');
 
-    doc.moveDown();
-    const summaryX = 350;
-    doc.fontSize(10).fillColor('#111');
-    doc.text(`Labor: $${invoice.laborTotal.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
-    doc.text(`Parts: $${invoice.partsTotal.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
-    doc.text(`Fees: $${invoice.feesTotal.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
-    doc.text(`Subtotal: $${invoice.subtotal.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
+    // Totals card
+    if (doc.y > 620) doc.addPage();
+    const boxW = 230;
+    const boxX = right - boxW;
+    const boxY = doc.y;
+    const lines: { label: string; value: string; bold?: boolean; accent?: boolean }[] = [
+      { label: 'Labor', value: money(invoice.laborTotal) },
+      { label: 'Parts', value: money(invoice.partsTotal) },
+      { label: 'Fees', value: money(invoice.feesTotal) },
+      { label: 'Subtotal', value: money(invoice.subtotal) },
+    ];
     if (invoice.discountTotal > 0) {
-      doc.text(`Discount: -$${invoice.discountTotal.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
+      lines.push({ label: 'Discount', value: `-${money(invoice.discountTotal)}` });
     }
-    doc.text(`Tax (${(invoice.taxRate * 100).toFixed(1)}%): $${invoice.taxAmount.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
-    doc.moveDown(0.5);
-    doc.fontSize(14).fillColor('#DC2626').text(`Grand Total: $${invoice.total.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
-    doc.fontSize(10).fillColor('#111')
-      .text(`Amount Paid: $${invoice.amountPaid.toFixed(2)}`, summaryX, doc.y, { align: 'right' })
-      .text(`Balance Due: $${invoice.balanceDue.toFixed(2)}`, summaryX, doc.y, { align: 'right' });
+    lines.push(
+      { label: `Tax (${(invoice.taxRate * 100).toFixed(1)}%)`, value: money(invoice.taxAmount) },
+      { label: 'Grand total', value: money(invoice.total), bold: true, accent: true },
+      { label: 'Amount paid', value: money(invoice.amountPaid) },
+      { label: 'Balance due', value: money(invoice.balanceDue), bold: true },
+    );
 
-    doc.moveDown(2);
-    doc.fontSize(10).fillColor('#666').text(invoice.terms || 'Payment is due upon receipt.');
+    const boxH = 24 + lines.length * 18 + 12;
+    doc.roundedRect(boxX, boxY, boxW, boxH, 8).fill(brand.soft);
+    doc.roundedRect(boxX, boxY, boxW, 6, 3).fill(brand.accent);
+
+    let ty = boxY + 18;
+    for (const line of lines) {
+      doc.fillColor(line.accent ? brand.accent : brand.slate)
+        .font(line.bold ? 'Helvetica-Bold' : 'Helvetica')
+        .fontSize(line.accent ? 11 : 9)
+        .text(line.label, boxX + 14, ty, { width: 100 })
+        .text(line.value, boxX + 110, ty, { width: boxW - 124, align: 'right' });
+      ty += 18;
+    }
+
+    doc.y = Math.max(doc.y, boxY + boxH) + 24;
+    doc.fillColor(brand.muted).font('Helvetica').fontSize(9)
+      .text(invoice.terms || 'Payment is due upon receipt. Thank you for your business.', left, doc.y, {
+        width: contentW,
+      });
     doc.moveDown();
-    doc.fillColor('#111').text('Thank you for choosing AutoRepair Pro!');
+    doc.fillColor(brand.ink).font('Helvetica-Bold').fontSize(10)
+      .text('Thank you for choosing AutoRepair Pro.', left, doc.y);
 
+    drawPdfFooter(doc);
     doc.end();
   } catch (error) {
     console.error(error);
